@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Обмін гривні та євро</title>
+<meta name="claude:search" content="Калькулятор обміну валют: гривня в євро та євро в гривню за фіксованим курсом 1 євро = 49,1597 грн. Користувач обирає напрям обміну, вводить суму і одразу бачить результат. Простий конвертер валют.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one centered calculator panel: direction switch, amount input, result block, rate footnote */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --fg:#14201c; --muted:#5d6d66; --line:#d9e0dc;
+  --accent:#0b6e4f; --accent-fg:#ffffff; --soft:#e4efe9;
+  --font-display:'Space Grotesk','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1714; --panel:#17211d; --fg:#e8f0ec; --muted:#9babA3; --line:#2a3832;
+    --accent:#4cc79a; --accent-fg:#06231a; --soft:#1f2f28; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1714; --panel:#17211d; --fg:#e8f0ec; --muted:#9babA3; --line:#2a3832;
+  --accent:#4cc79a; --accent-fg:#06231a; --soft:#1f2f28; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.5;
+  padding-block:40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--font-display);font-weight:600;font-size:1.75rem;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.sub{margin:4px 0 0;color:var(--muted);font-size:.9375rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:20px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:10px}
+.modes button{font:inherit;font-weight:500;border:0;background:transparent;color:var(--muted);padding:10px 8px;border-radius:7px;cursor:pointer;min-width:0}
+.modes button[aria-pressed="true"]{background:var(--panel);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+.field{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding-right:14px}
+.field:focus-within{border-color:var(--accent)}
+.field input{flex:1;min-width:0;font:inherit;font-family:var(--font-display);font-size:1.5rem;font-weight:500;color:var(--fg);background:transparent;border:0;padding:12px 14px;outline:0;font-variant-numeric:tabular-nums}
+.cur{font-weight:600;color:var(--muted)}
+.result{background:var(--soft);border-radius:10px;padding:16px 14px}
+.result .val{font-family:var(--font-display);font-size:2rem;font-weight:600;color:var(--accent);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.2}
+.result .val span{font-size:1.125rem;color:var(--muted);margin-left:6px}
+.err{color:#b3261e;font-size:.875rem;min-height:1.3em;margin:0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .err{color:#ff8a80}}
+:root[data-theme="dark"] .err{color:#ff8a80}
+.rate{color:var(--muted);font-size:.875rem;margin:0;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <h1>Обмін гривні та євро</h1>
+    <p class="sub">Оберіть напрям і введіть суму, яка у вас є.</p>
+  </header>
+  <section class="panel">
+    <div class="modes" role="group" aria-label="Напрям обміну">
+      <button type="button" id="m-uah" aria-pressed="true">Гривні → євро</button>
+      <button type="button" id="m-eur" aria-pressed="false">Євро → гривні</button>
+    </div>
+    <div>
+      <label for="amount" id="in-label">Маю гривень</label>
+      <div class="field">
+        <input id="amount" type="text" inputmode="decimal" autocomplete="off" value="1000">
+        <span class="cur" id="in-cur">грн</span>
+      </div>
+      <p class="err" id="err" role="alert"></p>
+    </div>
+    <div class="result" aria-live="polite">
+      <label style="margin-bottom:2px" id="out-label">Отримаю євро</label>
+      <div class="val"><b id="out" style="font-weight:inherit">0,00</b><span id="out-cur">EUR</span></div>
+    </div>
+    <p class="rate">Курс: 1 євро = 49,1597 грн</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  var RATE = 49.1597;
+  var mode = 'uah';
+  var $ = function(id){return document.getElementById(id)};
+  var input = $('amount');
+  var fmt = new Intl.NumberFormat('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  function parse(s){
+    s = s.replace(/[\s ]/g,'').replace(',','.');
+    if(s===''||!/^\d*\.?\d*$/.test(s)||s==='.') return NaN;
+    return parseFloat(s);
+  }
+  function render(){
+    var uah = mode==='uah';
+    $('in-label').textContent = uah ? 'Маю гривень' : 'Маю євро';
+    $('in-cur').textContent = uah ? 'грн' : 'EUR';
+    $('out-label').textContent = uah ? 'Отримаю євро' : 'Отримаю гривень';
+    $('out-cur').textContent = uah ? 'EUR' : 'грн';
+    $('m-uah').setAttribute('aria-pressed', uah);
+    $('m-eur').setAttribute('aria-pressed', !uah);
+    var raw = input.value.trim(), v = parse(raw);
+    if(raw===''){ $('err').textContent=''; $('out').textContent=fmt.format(0); return; }
+    if(isNaN(v)){ $('err').textContent='Введіть число, наприклад 250 або 99,50.'; $('out').textContent='—'; return; }
+    $('err').textContent='';
+    $('out').textContent = fmt.format(uah ? v/RATE : v*RATE);
+  }
+  $('m-uah').onclick = function(){mode='uah';render()};
+  $('m-eur').onclick = function(){mode='eur';render()};
+  function sanitize(){
+    var s = input.value.replace(/[^\d.,]/g,'');
+    var i = s.search(/[.,]/);
+    if(i !== -1){
+      s = s.slice(0,i+1) + s.slice(i+1).replace(/[.,]/g,'').slice(0,2);
+    }
+    if(/^[.,]/.test(s)) s = '0' + s;
+    if(s !== input.value){
+      var pos = input.selectionStart - (input.value.length - s.length);
+      input.value = s;
+      try{ input.setSelectionRange(Math.max(0,pos), Math.max(0,pos)); }catch(e){}
+    }
+  }
+  input.addEventListener('input', function(){ sanitize(); render(); });
+  input.addEventListener('blur', function(){
+    var m = input.value.match(/^(\d+)([.,])(\d*)$/);
+    if(m) input.value = m[1] + m[2] + (m[3] + '00').slice(0,2);
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
